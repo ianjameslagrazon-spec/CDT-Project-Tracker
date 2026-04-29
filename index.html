@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CDT Project Status Dashboard</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap');
+
+  :root {
+    --bg: #0d0f14;
+    --surface: #14171f;
+    --surface2: #1c2030;
+    --border: #252a38;
+    --accent: #4f8cff;
+    --green: #22c55e;
+    --yellow: #f59e0b;
+    --blue: #3b82f6;
+    --purple: #a855f7;
+    --text: #e2e8f0;
+    --muted: #64748b;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 32px;
+  }
+
+  header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 32px;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+
+  .header-left h1 { font-size: 26px; font-weight: 700; color: #fff; letter-spacing: -0.4px; }
+  .header-left p { color: var(--muted); font-size: 13px; margin-top: 4px; }
+
+  .badge-team {
+    background: linear-gradient(135deg, rgba(79,140,255,0.15), rgba(123,94,167,0.15));
+    border: 1px solid rgba(79,140,255,0.3);
+    color: var(--accent);
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-family: 'DM Mono', monospace;
+  }
+
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 14px;
+    margin-bottom: 28px;
+  }
+
+  .summary-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px 20px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .summary-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--card-accent, var(--accent));
+    border-radius: 14px 14px 0 0;
+  }
+
+  .summary-card .label { font-size: 11px; color: var(--muted); font-weight: 500; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 8px; }
+  .summary-card .value { font-size: 28px; font-weight: 700; color: #fff; font-family: 'DM Mono', monospace; }
+  .summary-card .sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+  .overview-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 28px;
+  }
+
+  .overview-section h2 { font-size: 15px; font-weight: 600; color: #fff; margin-bottom: 20px; }
+
+  .ov-row {
+    display: grid;
+    grid-template-columns: 210px 1fr 52px;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 12px;
+  }
+
+  .ov-name { font-size: 13px; font-weight: 500; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ov-track { height: 8px; background: var(--surface2); border-radius: 99px; overflow: hidden; }
+  .ov-fill { height: 100%; border-radius: 99px; transition: width 0.5s cubic-bezier(0.4,0,0.2,1); }
+  .ov-pct { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--muted); text-align: right; }
+
+  .filters { display: flex; gap: 8px; margin-bottom: 22px; flex-wrap: wrap; align-items: center; }
+  .filters label { font-size: 13px; color: var(--muted); font-weight: 500; }
+
+  .filter-btn {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 5px 13px;
+    border-radius: 8px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .filter-btn:hover, .filter-btn.active {
+    background: rgba(79,140,255,0.12);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .projects-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(440px, 1fr));
+    gap: 20px;
+  }
+
+  .project-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 22px;
+    transition: opacity 0.2s;
+  }
+
+  .project-card.filtered-out { opacity: 0.2; pointer-events: none; }
+
+  .card-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 14px;
+    gap: 10px;
+  }
+
+  .project-name { font-size: 15px; font-weight: 600; color: #fff; }
+
+  .status-badge {
+    padding: 3px 9px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    font-family: 'DM Mono', monospace;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .s-not-started { background: rgba(100,116,139,0.2); color: #94a3b8; }
+  .s-early       { background: rgba(245,158,11,0.15); color: #f59e0b; }
+  .s-in-progress { background: rgba(59,130,246,0.15); color: #60a5fa; }
+  .s-advanced    { background: rgba(168,85,247,0.15); color: #c084fc; }
+  .s-nearly-done { background: rgba(34,197,94,0.15);  color: #4ade80; }
+  .s-done        { background: rgba(34,197,94,0.25);  color: #22c55e; }
+
+  .progress-section { margin-bottom: 14px; }
+
+  .progress-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+
+  .progress-label .pct-val {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--text);
+    font-weight: 500;
+  }
+
+  .progress-track { height: 6px; background: var(--surface2); border-radius: 99px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 99px; transition: width 0.5s cubic-bezier(0.4,0,0.2,1); }
+
+  .kanban { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+
+  .k-col {
+    background: var(--surface2);
+    border-radius: 12px;
+    padding: 10px;
+    min-height: 80px;
+    transition: background 0.15s, box-shadow 0.15s;
+  }
+
+  .k-col.drag-over {
+    background: rgba(79,140,255,0.1);
+    box-shadow: inset 0 0 0 2px rgba(79,140,255,0.4);
+  }
+
+  .k-col-title {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .k-col-title .dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  .k-col-title .count { margin-left: auto; font-size: 10px; color: var(--muted); font-family: 'DM Mono', monospace; font-weight: 400; }
+
+  .k-items { display: flex; flex-direction: column; gap: 5px; min-height: 28px; }
+
+  .empty-hint { font-size: 11px; color: #3a4157; font-style: italic; padding: 4px 0; }
+
+  .task-chip {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 6px 8px;
+    font-size: 11px;
+    color: var(--text);
+    cursor: grab;
+    line-height: 1.4;
+    user-select: none;
+    transition: border-color 0.15s, box-shadow 0.15s, opacity 0.15s, transform 0.15s;
+  }
+
+  .task-chip:hover { border-color: rgba(79,140,255,0.5); box-shadow: 0 2px 8px rgba(0,0,0,0.3); }
+  .task-chip:active { cursor: grabbing; }
+  .task-chip.dragging { opacity: 0.35; transform: scale(0.97); }
+
+  .chip-move { display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap; }
+
+  .move-btn {
+    font-size: 10px;
+    padding: 2px 7px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.12s;
+    font-family: 'DM Sans', sans-serif;
+    white-space: nowrap;
+  }
+
+  .move-btn:hover { border-color: var(--accent); color: var(--accent); background: rgba(79,140,255,0.1); }
+
+  .card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+
+  .target-date { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 5px; }
+  .target-date .date-val { font-family: 'DM Mono', monospace; color: var(--text); font-weight: 500; }
+
+  .reset-btn {
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.12s;
+    font-family: 'DM Sans', sans-serif;
+  }
+
+  .reset-btn:hover { border-color: #ef4444; color: #ef4444; }
+
+  @media (max-width: 700px) {
+    body { padding: 14px; }
+    .projects-grid { grid-template-columns: 1fr; }
+    .kanban { grid-template-columns: 1fr; }
+    .ov-row { grid-template-columns: 130px 1fr 44px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <h1>CDT Project Status</h1>
+    <p>Cyber Defense Team · Infrastructure & Security Initiatives</p>
+  </div>
+  <div class="badge-team">InfoSec-NA · FY2026</div>
+</header>
+
+<div class="summary-grid">
+  <div class="summary-card" style="--card-accent:#4f8cff">
+    <div class="label">Total Projects</div>
+    <div class="value">6</div>
+    <div class="sub">Active initiatives</div>
+  </div>
+  <div class="summary-card" style="--card-accent:#22c55e">
+    <div class="label">Avg Progress</div>
+    <div class="value" id="avg-progress">—</div>
+    <div class="sub">Across all projects</div>
+  </div>
+  <div class="summary-card" style="--card-accent:#f59e0b">
+    <div class="label">In Progress</div>
+    <div class="value" id="count-active">—</div>
+    <div class="sub">Active right now</div>
+  </div>
+  <div class="summary-card" style="--card-accent:#a855f7">
+    <div class="label">Due Q2 2026</div>
+    <div class="value">3</div>
+    <div class="sub">Secure Boot, WHfB, MAC</div>
+  </div>
+</div>
+
+<div class="overview-section">
+  <h2>📊 Portfolio Overview</h2>
+  <div id="overview-bars"></div>
+</div>
+
+<div class="filters">
+  <label>Filter:</label>
+  <button class="filter-btn active" data-filter="all">All</button>
+  <button class="filter-btn" data-filter="q2">Due Q2</button>
+  <button class="filter-btn" data-filter="q3">Due Q3</button>
+  <button class="filter-btn" data-filter="q4">Due Q4</button>
+  <button class="filter-btn" data-filter="active">Active (&gt;0%)</button>
+</div>
+
+<div class="projects-grid" id="projects-grid"></div>
+
+<script>
+const INITIAL = [
+  {
+    id: 0, name: "ZTSA Private Access", target: "Q3 2026", quarter: "q3",
+    todo: [
+      "Accomplish Access Requirement Form for IT Systems",
+      "Communicate with EU region on how to proceed with the testing",
+      "Create ZTSA implementation setup in V1",
+      "Conduct testing for all listed IT systems",
+      "Solve any potential issues from IT testing",
+      "Prepare for regional implementation",
+      "Collect systems from other departments",
+      "Final implementation, test and troubleshoot"
+    ],
+    inProgress: ["Collecting IT systems Access requirements and accomplishing the form"],
+    accomplished: ["Initial meeting with EU region to help with testing and implementation"]
+  },
+  {
+    id: 1, name: "ZTSA for MAC", target: "Jul 1, 2026", quarter: "q3",
+    todo: [
+      "Configure system requirements that Martin prepared",
+      "Internal testing for IT Team only",
+      "Solve issues from IT Testing",
+      "Prepare for regional implementation",
+      "Implement to all users",
+      "Test and troubleshoot"
+    ],
+    inProgress: ["Working with James to check network requirements (APN and MDM Infrastructure)"],
+    accomplished: ["Martin already sent out system and network requirements"]
+  },
+  {
+    id: 2, name: "Windows Hello for Business", target: "Jun 1, 2026", quarter: "q2",
+    todo: [
+      "Confirm data accuracy for monitoring",
+      "Prepare for implementation",
+      "Test and troubleshoot"
+    ],
+    inProgress: [
+      "Testing bulk roll-out",
+      "Working with automation team on data accuracy"
+    ],
+    accomplished: [
+      "Done with flyers and ready to email users",
+      "Individual roll-out testing already done"
+    ]
+  },
+  {
+    id: 3, name: "Secure Boot", target: "May 1, 2026", quarter: "q2",
+    todo: [],
+    inProgress: ["Already gathered device lists and sent to respective owners to update secure boot certificate and implementation"],
+    accomplished: ["Review and Assessment"]
+  },
+  {
+    id: 4, name: "WPA3 Update for BYOD", target: "Q3 2026", quarter: "q3",
+    todo: [
+      "Firmware & Software Updates",
+      "Test in a Pilot Environment",
+      "Full Rollout & Monitoring"
+    ],
+    inProgress: [
+      "Working with James on firmware/software update so we can start creating test SSID",
+      "Creating test SSID for test users implementation"
+    ],
+    accomplished: ["Done with assessment — Meraki is compatible with WPA3"]
+  },
+  {
+    id: 5, name: "SOC AI Assistant", target: "Q4 2026", quarter: "q4",
+    todo: [
+      "Create process flow",
+      "Create the main architecture",
+      "Test",
+      "Implement"
+    ],
+    inProgress: [
+      "Collect team inputs on what to have",
+      "Gather info from other regions"
+    ],
+    accomplished: []
+  }
+];
+
+// ── PERSISTENCE ──────────────────────────────────────────────────────────────
+function loadState() {
+  try {
+    const saved = localStorage.getItem('cdt-dashboard-state');
+    if (saved) return JSON.parse(saved);
+  } catch(e) {}
+  return JSON.parse(JSON.stringify(INITIAL));
+}
+
+function saveState() {
+  try {
+    localStorage.setItem('cdt-dashboard-state', JSON.stringify(state));
+  } catch(e) {}
+}
+
+function formatDate(iso) {
+  const d = new Date(iso);
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+    + ' · ' + d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+}
+
+let state = loadState();
+let dragSrc = null;
+let activeFilter = 'all';
+
+// ── HELPERS ──────────────────────────────────────────────────────────────────
+function calcProgress(proj) {
+  const total = proj.todo.length + proj.inProgress.length + proj.accomplished.length;
+  if (total === 0) return 0;
+  return (proj.inProgress.length * 0.5 + proj.accomplished.length) / total;
+}
+
+function getStatusInfo(p) {
+  if (p === 0)  return { label: "Not Started", cls: "s-not-started" };
+  if (p < 0.25) return { label: "Early Stage",  cls: "s-early" };
+  if (p < 0.50) return { label: "In Progress",  cls: "s-in-progress" };
+  if (p < 0.75) return { label: "Advanced",     cls: "s-advanced" };
+  if (p < 1.0)  return { label: "Nearly Done",  cls: "s-nearly-done" };
+  return          { label: "Complete",     cls: "s-done" };
+}
+
+function getColor(p) {
+  if (p === 0)  return "#334155";
+  if (p < 0.25) return "#f59e0b";
+  if (p < 0.50) return "#3b82f6";
+  if (p < 0.75) return "linear-gradient(90deg,#3b82f6,#a855f7)";
+  return "linear-gradient(90deg,#22c55e,#4ade80)";
+}
+
+const COL_LABELS  = { todo: "To Do", inProgress: "In Progress", accomplished: "Accomplished" };
+const COL_COLORS  = { todo: "#64748b", inProgress: "#3b82f6",   accomplished: "#22c55e" };
+const COL_DOTS    = { todo: "#334155", inProgress: "#3b82f6",   accomplished: "#22c55e" };
+const MOVE_MAP    = {
+  todo:         [{ col: "inProgress",  label: "→ In Progress" }, { col: "accomplished", label: "→ Accomplished" }],
+  inProgress:   [{ col: "todo",        label: "← To Do"       }, { col: "accomplished", label: "→ Accomplished" }],
+  accomplished: [{ col: "todo",        label: "← To Do"       }, { col: "inProgress",   label: "← In Progress"  }]
+};
+
+// ── RENDER ────────────────────────────────────────────────────────────────────
+function render() {
+  renderSummary();
+  renderOverview();
+  renderCards();
+}
+
+function renderSummary() {
+  const avg = state.reduce((a, p) => a + calcProgress(p), 0) / state.length;
+  document.getElementById('avg-progress').textContent = Math.round(avg * 100) + '%';
+  document.getElementById('count-active').textContent =
+    state.filter(p => { const v = calcProgress(p); return v > 0 && v < 1; }).length;
+}
+
+function renderOverview() {
+  const container = document.getElementById('overview-bars');
+  container.innerHTML = '';
+  state.forEach(p => {
+    const prog = calcProgress(p);
+    const pct  = Math.round(prog * 100);
+    const row  = document.createElement('div');
+    row.className = 'ov-row';
+    row.innerHTML = `
+      <div class="ov-name">${p.name}</div>
+      <div class="ov-track">
+        <div class="ov-fill" style="width:${pct}%;background:${getColor(prog)};"></div>
+      </div>
+      <div class="ov-pct">${pct}%</div>
+    `;
+    container.appendChild(row);
+  });
+}
+
+function renderCards() {
+  const grid = document.getElementById('projects-grid');
+  grid.innerHTML = '';
+
+  state.forEach(proj => {
+    const prog = calcProgress(proj);
+    const pct  = Math.round(prog * 100);
+    const st   = getStatusInfo(prog);
+
+    let show = true;
+    if (activeFilter === 'q2') show = proj.quarter === 'q2';
+    else if (activeFilter === 'q3') show = proj.quarter === 'q3';
+    else if (activeFilter === 'q4') show = proj.quarter === 'q4';
+    else if (activeFilter === 'active') show = prog > 0;
+
+    const card = document.createElement('div');
+    card.className = 'project-card' + (show ? '' : ' filtered-out');
+    card.id = `card-${proj.id}`;
+
+    // Build kanban columns HTML
+    const colsHTML = ['todo', 'inProgress', 'accomplished'].map(col => {
+      const items = proj[col];
+      const chipsHTML = items.length === 0
+        ? `<div class="empty-hint">Drop tasks here</div>`
+        : items.map((task, idx) => `
+            <div class="task-chip"
+                 draggable="true"
+                 data-proj="${proj.id}" data-col="${col}" data-idx="${idx}"
+                 ondragstart="onDragStart(event)"
+                 ondragend="onDragEnd(event)">
+              ${escHtml(task)}
+              <div class="chip-move">
+                ${MOVE_MAP[col].map(m =>
+                  `<button class="move-btn" onclick="moveTask(${proj.id},'${col}',${idx},'${m.col}')">${m.label}</button>`
+                ).join('')}
+              </div>
+            </div>
+          `).join('');
+
+      return `
+        <div class="k-col"
+             data-proj="${proj.id}" data-col="${col}"
+             ondragover="onDragOver(event)"
+             ondragleave="onDragLeave(event)"
+             ondrop="onDrop(event)">
+          <div class="k-col-title" style="color:${COL_COLORS[col]}">
+            <span class="dot" style="background:${COL_DOTS[col]};"></span>
+            ${COL_LABELS[col]}
+            <span class="count">${items.length}</span>
+          </div>
+          <div class="k-items">${chipsHTML}</div>
+        </div>
+      `;
+    }).join('');
+
+    card.innerHTML = `
+      <div class="card-header">
+        <div class="project-name">${proj.name}</div>
+        <div class="status-badge ${st.cls}">${st.label}</div>
+      </div>
+      <div class="progress-section">
+        <div class="progress-label">
+          <span>Progress</span>
+          <span class="pct-val">${pct}%</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" style="width:${pct}%;background:${getColor(prog)};"></div>
+        </div>
+      </div>
+      <div class="kanban">${colsHTML}</div>
+      <div class="card-footer">
+        <div style="display:flex;flex-direction:column;gap:5px">
+          <div class="target-date">🎯 Target: <span class="date-val">${proj.target}</span></div>
+          <div class="target-date">${proj.lastModified
+            ? `✏️ Updated: <span class="date-val">${formatDate(proj.lastModified)}</span>`
+            : `<span style="color:var(--muted);font-size:11px;font-style:italic">No changes recorded yet</span>`
+          }</div>
+        </div>
+        <button class="reset-btn" onclick="resetProject(${proj.id})">↺ Reset</button>
+      </div>
+    `;
+
+    grid.appendChild(card);
+  });
+}
+
+function escHtml(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── ACTIONS ───────────────────────────────────────────────────────────────────
+function moveTask(projId, fromCol, taskIdx, toCol) {
+  const proj = state[projId];
+  const [task] = proj[fromCol].splice(taskIdx, 1);
+  proj[toCol].push(task);
+  proj.lastModified = new Date().toISOString();
+  saveState();
+  render();
+}
+
+function resetProject(projId) {
+  state[projId] = JSON.parse(JSON.stringify(INITIAL[projId]));
+  saveState();
+  render();
+}
+
+// ── DRAG & DROP ───────────────────────────────────────────────────────────────
+function onDragStart(e) {
+  const el = e.currentTarget;
+  dragSrc = { projId: +el.dataset.proj, col: el.dataset.col, taskIdx: +el.dataset.idx };
+  el.classList.add('dragging');
+  e.dataTransfer.effectAllowed = 'move';
+}
+
+function onDragEnd(e) {
+  e.currentTarget.classList.remove('dragging');
+  document.querySelectorAll('.k-col').forEach(c => c.classList.remove('drag-over'));
+}
+
+function onDragOver(e) {
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  e.currentTarget.classList.add('drag-over');
+}
+
+function onDragLeave(e) {
+  e.currentTarget.classList.remove('drag-over');
+}
+
+function onDrop(e) {
+  e.preventDefault();
+  const col = e.currentTarget;
+  col.classList.remove('drag-over');
+  if (!dragSrc) return;
+  const targetProjId = +col.dataset.proj;
+  const targetCol    = col.dataset.col;
+  if (targetProjId !== dragSrc.projId || targetCol === dragSrc.col) return;
+  moveTask(dragSrc.projId, dragSrc.col, dragSrc.taskIdx, targetCol);
+  dragSrc = null;
+}
+
+// ── FILTERS ───────────────────────────────────────────────────────────────────
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    activeFilter = btn.dataset.filter;
+    render();
+  });
+});
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+render();
+</script>
+</body>
+</html>
